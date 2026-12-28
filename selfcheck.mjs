@@ -67,6 +67,14 @@ try {
   assert.equal(text(await ctx.callTool("files_read", { path: path.join(root, "sub", "hello.txt") })), "hello world");
   assert.ok((await ctx.callTool("files_read", { path: path.join(root, "jump", "secret.txt") })).isError);
   assert.ok((await ctx.callTool("files_read", { path: path.join(root, "bin.dat") })).isError);
+  // a path or file the tool will not read is a refusal in the log, not a tool error (it would trip tool-errors)
+  assert.ok((await ctx.callTool("files_read", { path: path.join(root, "nope.txt") })).isError);
+  assert.ok((await ctx.callTool("files_read", { path: root })).isError);
+  assert.ok((await ctx.callTool("files_read", { path: "" })).isError);
+  const readLog = fs.readFileSync(path.join(tmp, "gateway.log"), "utf8");
+  assert.match(readLog, /tool files_read refused: path \d+ms/);
+  assert.match(readLog, /tool files_read refused: file \d+ms/);
+  assert.ok(!/tool files_read error/.test(readLog), readLog);
   const listing = text(await ctx.callTool("files_list", { path: root }));
   assert.ok(listing.includes("sub" + path.sep) && !listing.includes(".env"), listing);
   const found = text(await ctx.callTool("files_search", { pattern: "hello|SECRET|nope|blocked" }));

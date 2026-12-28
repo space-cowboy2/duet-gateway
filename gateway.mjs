@@ -140,12 +140,12 @@ export function makeGuard(cfg) {
   // Lexical check first, so UNC/device paths never reach the filesystem (no SMB connection, no NTLM hash leak);
   // then realpath follows junctions/symlinks, and the real path must be under a root's real path.
   const check = p => {
-    if (typeof p !== "string" || !p) throw new Error("path is required");
+    if (typeof p !== "string" || !p) throw refused("path is required", "path");
     const absolute = WIN ? /^[A-Za-z]:[\\/]/.test(p) : p.startsWith("/");
-    if (!absolute || !allowed(path.resolve(p))) throw new Error(`not allowed: ${p}`);
+    if (!absolute || !allowed(path.resolve(p))) throw refused(`not allowed: ${p}`, "path");
     let abs;
-    try { abs = fs.realpathSync.native(path.resolve(p)); } catch { throw new Error(`not found: ${p}`); }
-    if (!inside(abs, realRoots)) throw new Error(`not allowed: ${p}`);
+    try { abs = fs.realpathSync.native(path.resolve(p)); } catch { throw refused(`not found: ${p}`, "path"); }
+    if (!inside(abs, realRoots)) throw refused(`not allowed: ${p}`, "path");
     return abs;
   };
   return { check, allowed, deniedName };
@@ -183,10 +183,10 @@ function localTools(cfg, guard) {
       run: ({ path: p }) => {
         const file = guard.check(p);
         const st = fs.statSync(file);
-        if (!st.isFile()) throw new Error("not a file");
-        if (st.size > MAX_READ) throw new Error(`file is ${st.size} bytes; the limit is ${MAX_READ}`);
+        if (!st.isFile()) throw refused("not a file", "file");
+        if (st.size > MAX_READ) throw refused(`file is ${st.size} bytes; the limit is ${MAX_READ}`, "file");
         const buf = fs.readFileSync(file);
-        if (buf.subarray(0, 8192).includes(0)) throw new Error("binary file; only text files can be read");
+        if (buf.subarray(0, 8192).includes(0)) throw refused("binary file; only text files can be read", "file");
         return buf.toString("utf8");
       },
     },
